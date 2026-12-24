@@ -1,0 +1,6 @@
+{
+  "name": "AniList Metro",
+  "description": "Native Metro UI v4 and Windows Phone inspired anime and manga tracker powered by the AniList GraphQL API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

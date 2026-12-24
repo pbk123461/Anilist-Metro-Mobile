@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">AniList Metro</string>
+    <string name="nav_discover">start</string>
+    <string name="nav_search">search</string>
+    <string name="nav_schedule">schedule</string>
+    <string name="nav_library">library</string>
+    <string name="nav_settings">settings</string>
+    <string name="error_generic">Unable to reach AniList right now. Check your connection and retry.</string>
+    <string name="guest_mode">guest mode</string>
+</resources>
