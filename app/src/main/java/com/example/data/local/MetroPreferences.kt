@@ -46,6 +46,7 @@ enum class HapticsMode(val label: String, val description: String) {
 data class MetroUserPrefs(
   val darkTheme: Boolean = true,
   val useMonetTheme: Boolean = false,
+  val monetAmoledBlack: Boolean = false,
   val accent: MetroAccent = MetroAccent.CYAN,
   val wallpaper: MetroWallpaper = MetroWallpaper.SOLID,
   val titleLanguage: MetroTitleLanguage = MetroTitleLanguage.ENGLISH,
@@ -90,6 +91,7 @@ class MetroPreferences(private val context: Context) {
   private object Keys {
     val DARK_THEME = booleanPreferencesKey("dark_theme")
     val USE_MONET_THEME = booleanPreferencesKey("use_monet_theme")
+    val MONET_AMOLED_BLACK = booleanPreferencesKey("monet_amoled_black")
     val ACCENT = stringPreferencesKey("accent")
     val WALLPAPER = stringPreferencesKey("wallpaper")
     val TITLE_LANGUAGE = stringPreferencesKey("title_language")
@@ -122,6 +124,7 @@ class MetroPreferences(private val context: Context) {
     MetroUserPrefs(
       darkTheme = prefs[Keys.DARK_THEME] ?: true,
       useMonetTheme = prefs[Keys.USE_MONET_THEME] ?: false,
+      monetAmoledBlack = prefs[Keys.MONET_AMOLED_BLACK] ?: false,
       accent = MetroAccent.fromName(prefs[Keys.ACCENT]),
       wallpaper = prefs[Keys.WALLPAPER]?.let { MetroWallpaper.fromName(it) } ?: MetroWallpaper.SOLID,
       titleLanguage = MetroTitleLanguage.fromName(prefs[Keys.TITLE_LANGUAGE]),
@@ -152,6 +155,10 @@ class MetroPreferences(private val context: Context) {
 
   suspend fun setUseMonetTheme(enabled: Boolean) {
     context.metroDataStore.edit { it[Keys.USE_MONET_THEME] = enabled }
+  }
+
+  suspend fun setMonetAmoledBlack(enabled: Boolean) {
+    context.metroDataStore.edit { it[Keys.MONET_AMOLED_BLACK] = enabled }
   }
 
   suspend fun setAccent(accent: MetroAccent) {

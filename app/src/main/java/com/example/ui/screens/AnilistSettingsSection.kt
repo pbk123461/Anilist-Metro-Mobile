@@ -99,6 +99,10 @@ data class AnilistSettingsUpdate(
   val timezone: String? = null,
   val scoreFormat: String? = null,
   val rowOrder: String? = null,
+  val animeCustomLists: List<String>? = null,
+  val mangaCustomLists: List<String>? = null,
+  val animeSplitCompletedByFormat: Boolean? = null,
+  val mangaSplitCompletedByFormat: Boolean? = null,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -115,6 +119,8 @@ fun AnilistAccountSettingsSection(
   val listOpts = profile?.mediaListOptions
   var bioDraft by remember(profile?.about) { mutableStateOf(profile?.about.orEmpty()) }
   var timezoneDraft by remember(opts?.timezone) { mutableStateOf(opts?.timezone.orEmpty()) }
+  var newAnimeListDraft by remember { mutableStateOf("") }
+  var newMangaListDraft by remember { mutableStateOf("") }
 
   Column(
     modifier = modifier.fillMaxWidth(),
@@ -260,6 +266,129 @@ fun AnilistAccountSettingsSection(
         checked = opts?.restrictMessagesToFollowing ?: false,
         onCheckedChange = { onUpdate(AnilistSettingsUpdate(restrictMessagesToFollowing = it)) },
       )
+      AnilistSwitchRow(
+        title = "split completed anime by format",
+        checked = listOpts?.animeList?.splitCompletedSectionByFormat ?: false,
+        onCheckedChange = { onUpdate(AnilistSettingsUpdate(animeSplitCompletedByFormat = it)) },
+      )
+      AnilistSwitchRow(
+        title = "split completed manga by format",
+        checked = listOpts?.mangaList?.splitCompletedSectionByFormat ?: false,
+        onCheckedChange = { onUpdate(AnilistSettingsUpdate(mangaSplitCompletedByFormat = it)) },
+      )
+    }
+
+    // 7b. Online Custom Lists (Anime & Manga)
+    OptionGroup(title = "online anime custom lists") {
+      val animeLists = listOpts?.animeList?.customLists.orEmpty()
+      if (animeLists.isNotEmpty()) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          animeLists.forEach { name ->
+            MetroFilterChip(
+              label = "$name  ×",
+              selected = true,
+              onClick = {
+                onUpdate(AnilistSettingsUpdate(animeCustomLists = animeLists.filterNot { it == name }))
+              },
+            )
+          }
+        }
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = newAnimeListDraft,
+          onValueChange = { newAnimeListDraft = it },
+          label = { Text("New anime list") },
+          singleLine = true,
+          shape = RectangleShape,
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = tokens.accent,
+            unfocusedBorderColor = tokens.primaryText.copy(alpha = 0.6f),
+            focusedTextColor = tokens.primaryText,
+            unfocusedTextColor = tokens.primaryText,
+            focusedLabelColor = tokens.accent,
+            unfocusedLabelColor = tokens.subtleText,
+          ),
+          modifier = Modifier
+            .weight(1f)
+            .testTag("anilist_new_anime_list_input"),
+        )
+        MetroButton(
+          text = "add",
+          outlined = true,
+          onClick = {
+            val trimmed = newAnimeListDraft.trim()
+            if (trimmed.isNotEmpty() && animeLists.none { it.equals(trimmed, true) }) {
+              onUpdate(AnilistSettingsUpdate(animeCustomLists = animeLists + trimmed))
+              newAnimeListDraft = ""
+            }
+          },
+          modifier = Modifier.testTag("anilist_new_anime_list_add"),
+        )
+      }
+    }
+
+    OptionGroup(title = "online manga custom lists") {
+      val mangaLists = listOpts?.mangaList?.customLists.orEmpty()
+      if (mangaLists.isNotEmpty()) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          mangaLists.forEach { name ->
+            MetroFilterChip(
+              label = "$name  ×",
+              selected = true,
+              onClick = {
+                onUpdate(AnilistSettingsUpdate(mangaCustomLists = mangaLists.filterNot { it == name }))
+              },
+            )
+          }
+        }
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = newMangaListDraft,
+          onValueChange = { newMangaListDraft = it },
+          label = { Text("New manga list") },
+          singleLine = true,
+          shape = RectangleShape,
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = tokens.accent,
+            unfocusedBorderColor = tokens.primaryText.copy(alpha = 0.6f),
+            focusedTextColor = tokens.primaryText,
+            unfocusedTextColor = tokens.primaryText,
+            focusedLabelColor = tokens.accent,
+            unfocusedLabelColor = tokens.subtleText,
+          ),
+          modifier = Modifier
+            .weight(1f)
+            .testTag("anilist_new_manga_list_input"),
+        )
+        MetroButton(
+          text = "add",
+          outlined = true,
+          onClick = {
+            val trimmed = newMangaListDraft.trim()
+            if (trimmed.isNotEmpty() && mangaLists.none { it.equals(trimmed, true) }) {
+              onUpdate(AnilistSettingsUpdate(mangaCustomLists = mangaLists + trimmed))
+              newMangaListDraft = ""
+            }
+          },
+          modifier = Modifier.testTag("anilist_new_manga_list_add"),
+        )
+      }
     }
 
     // 8. Timezone

@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Refresh
@@ -28,7 +30,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -47,6 +51,7 @@ import com.example.data.model.formatCountdown
 import com.example.ui.LocalMetroFeedback
 import com.example.ui.MetroGridScrollHaptics
 import com.example.ui.MetroListScrollHaptics
+import com.example.ui.MetroPagerScrollHaptics
 import com.example.ui.UiState
 import com.example.ui.components.MetroBadge
 import com.example.ui.components.MetroEmptyPanel
@@ -63,6 +68,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun ScheduleScreen(
@@ -92,6 +98,27 @@ fun ScheduleScreen(
     }
   }
   val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+  val pagerState = rememberPagerState(
+    initialPage = selectedDayOffset.coerceIn(0, dayLabels.lastIndex),
+    pageCount = { dayLabels.size },
+  )
+  val coroutineScope = rememberCoroutineScope()
+  val parallax = pagerState.currentPage + pagerState.currentPageOffsetFraction
+
+  MetroPagerScrollHaptics(pagerState)
+
+  LaunchedEffect(selectedDayOffset) {
+    val target = selectedDayOffset.coerceIn(0, dayLabels.lastIndex)
+    if (pagerState.settledPage != target && !pagerState.isScrollInProgress) {
+      pagerState.scrollToPage(target)
+    }
+  }
+
+  LaunchedEffect(pagerState.settledPage) {
+    if (selectedDayOffset != pagerState.settledPage) {
+      onSelectDay(pagerState.settledPage)
+    }
+  }
 
   Column(modifier = modifier.fillMaxSize()) {
     Row(
@@ -102,8 +129,11 @@ fun ScheduleScreen(
         kicker = "SIMULCAST TIMELINE",
         title = "schedule",
         pivots = dayLabels,
-        selectedPivotIndex = selectedDayOffset,
-        onPivotSelected = onSelectDay,
+        selectedPivotIndex = pagerState.currentPage,
+        onPivotSelected = { idx ->
+          coroutineScope.launch { pagerState.animateScrollToPage(idx) }
+        },
+        parallaxFraction = parallax,
         modifier = Modifier.weight(1f),
       )
       Row(modifier = Modifier.padding(top = 18.dp, end = 6.dp)) {
@@ -124,10 +154,18 @@ fun ScheduleScreen(
       }
     }
 
-    when (state) {
-      is UiState.Loading -> MetroLoadingDots(label = "loading airing schedule...")
-      is UiState.Error -> MetroErrorPanel(message = state.message, onRetry = onRefresh)
-      is UiState.Success -> {
+    HorizontalPager(
+      state = pagerState,
+      modifier = Modifier
+        .weight(1f)
+        .fillMaxWidth()
+        .testTag("schedule_pager"),
+    ) { page ->
+      val isPageActive = page == selectedDayOffset
+      when {
+        !isPageActive || state is UiState.Loading -> MetroLoadingDots(label = "loading airing schedule...")
+        state is UiState.Error -> MetroErrorPanel(message = state.message, onRetry = onRefresh)
+        state is UiState.Success -> {
         val list = state.data
         val nowSec = remember { System.currentTimeMillis() / 1000L }
         val nextSlotId = if (selectedDayOffset == 0) list.firstOrNull { it.airingAt > nowSec }?.id else null
@@ -331,6 +369,7 @@ fun ScheduleScreen(
             }
           }
         }
+      }
       }
     }
   }

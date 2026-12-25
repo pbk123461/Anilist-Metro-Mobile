@@ -510,6 +510,10 @@ class AnilistRepository(
     timezone: String? = null,
     scoreFormat: String? = null,
     rowOrder: String? = null,
+    animeCustomLists: List<String>? = null,
+    mangaCustomLists: List<String>? = null,
+    animeSplitCompletedByFormat: Boolean? = null,
+    mangaSplitCompletedByFormat: Boolean? = null,
   ): Result<AniListUserDto> = runCatching {
     val cleanToken = token.trim().removePrefix("Bearer ").trim()
     val vars = buildMap<String, Any?> {
@@ -523,6 +527,16 @@ class AnilistRepository(
       timezone?.let { put("timezone", it) }
       scoreFormat?.let { put("scoreFormat", it) }
       rowOrder?.let { put("rowOrder", it) }
+      val animeOpts = buildMap<String, Any?> {
+        animeCustomLists?.let { put("customLists", it) }
+        animeSplitCompletedByFormat?.let { put("splitCompletedSectionByFormat", it) }
+      }
+      if (animeOpts.isNotEmpty()) put("animeListOptions", animeOpts)
+      val mangaOpts = buildMap<String, Any?> {
+        mangaCustomLists?.let { put("customLists", it) }
+        mangaSplitCompletedByFormat?.let { put("splitCompletedSectionByFormat", it) }
+      }
+      if (mangaOpts.isNotEmpty()) put("mangaListOptions", mangaOpts)
     }
     val response = api.updateUser(
       authorization = "Bearer $cleanToken",
@@ -897,11 +911,37 @@ class AnilistRepository(
     if (!set.add(trimmed)) {
       set.remove(trimmed)
     }
+    val nextLists = set.toList()
     val updated = existing.copy(
-      customListNames = set.joinToString("|"),
+      customListNames = nextLists.joinToString("|"),
       updatedAt = System.currentTimeMillis(),
     )
     libraryDao.upsert(updated)
+    val prefs = preferences.prefsFlow.first()
+    if (prefs.anilistAccessToken.isNotBlank()) {
+      val cleanToken = prefs.anilistAccessToken.removePrefix("Bearer ").trim()
+      runCatching {
+        api.saveMediaListEntry(
+          authorization = "Bearer $cleanToken",
+          request = GraphQLRequest(
+            query = AnilistQueries.SAVE_MEDIA_LIST_ENTRY,
+            variables = mapOf(
+              "mediaId" to updated.mediaId,
+              "status" to updated.status,
+              "progress" to updated.progress,
+              "score" to updated.score.toDouble(),
+              "notes" to updated.notes,
+              "private" to updated.isPrivate,
+              "customLists" to nextLists,
+            ),
+          ),
+        )
+      }.onSuccess { resp ->
+        if (resp.errors.isNullOrEmpty() && resp.data?.SaveMediaListEntry != null) {
+          invalidateCachePrefix("userList:")
+        }
+      }
+    }
     updated
   }.recoverCatching { throw mapFriendlyError(it) }
 
@@ -954,14 +994,16 @@ class AnilistRepository(
         authorization = "Bearer $cleanToken",
         request = GraphQLRequest(
           query = AnilistQueries.SAVE_MEDIA_LIST_ENTRY,
-          variables = mapOf(
-            "mediaId" to media.id,
-            "status" to status.apiValue,
-            "progress" to clampedProgress,
-            "score" to score.toDouble(),
-            "notes" to notes,
-            "private" to isPrivate,
-          ),
+          variables = buildMap<String, Any?> {
+            put("mediaId", media.id)
+            put("status", status.apiValue)
+            put("progress", clampedProgress)
+            put("score", score.toDouble())
+            put("notes", notes)
+            put("private", isPrivate)
+            val currentLists = existing?.customLists().orEmpty()
+            if (currentLists.isNotEmpty()) put("customLists", currentLists)
+          },
         ),
       )
       if (response.errors.isNullOrEmpty() && response.data?.SaveMediaListEntry != null) {

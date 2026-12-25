@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,9 +48,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +74,7 @@ import com.example.ui.AccountUiState
 import com.example.ui.LocalMetroFeedback
 import com.example.ui.MetroGridScrollHaptics
 import com.example.ui.MetroListScrollHaptics
+import com.example.ui.MetroPagerScrollHaptics
 import com.example.ui.components.CreateOfflineListDialog
 import com.example.ui.components.MetroEmptyPanel
 import com.example.ui.components.MetroLibraryCardItem
@@ -80,6 +83,7 @@ import com.example.ui.components.MetroOfflineWarningBanner
 import com.example.ui.components.MetroPivotHeader
 import com.example.ui.components.MetroViewModeMenuButton
 import com.example.ui.theme.MetroTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -96,6 +100,8 @@ fun LibraryScreen(
   onViewModeChange: (MediaViewMode) -> Unit = {},
   onCreateOfflineList: (String) -> Unit = {},
   onDeleteOfflineList: (String) -> Unit = {},
+  onCreateOnlineList: (name: String, forAnime: Boolean, forManga: Boolean) -> Unit = { name, _, _ -> onCreateOfflineList(name) },
+  onDeleteOnlineList: (name: String, forAnime: Boolean, forManga: Boolean) -> Unit = { name, _, _ -> onDeleteOfflineList(name) },
   modifier: Modifier = Modifier,
 ) {
   val tokens = MetroTheme.tokens
@@ -103,13 +109,18 @@ fun LibraryScreen(
   val focusManager = LocalFocusManager.current
 
   val typeOptions = listOf("ANIME" to "anime", "MANGA" to "manga", null to "all")
-  var typeIndex by remember { mutableIntStateOf(0) }
+  val pagerState = rememberPagerState(initialPage = 0, pageCount = { typeOptions.size })
+  val coroutineScope = rememberCoroutineScope()
+  val typeIndex = pagerState.currentPage
+  val parallax = pagerState.currentPage + pagerState.currentPageOffsetFraction
   val selectedType = typeOptions[typeIndex].first
   val unitWord = when (selectedType) {
     "MANGA" -> "manga"
     "ANIME" -> "anime"
     else -> "titles"
   }
+
+  MetroPagerScrollHaptics(pagerState)
 
   var selectedListKey by remember { mutableStateOf<LibraryListKey>(LibraryListKey.All) }
   var filterState by remember { mutableStateOf(LibraryFilterState()) }
@@ -128,7 +139,7 @@ fun LibraryScreen(
       showListsSheet -> showListsSheet = false
       showFilterSheet -> showFilterSheet = false
       showSortSheet -> showSortSheet = false
-      typeIndex != 0 -> typeIndex = 0
+      typeIndex != 0 -> coroutineScope.launch { pagerState.animateScrollToPage(0) }
     }
   }
 
@@ -137,8 +148,11 @@ fun LibraryScreen(
     if (selectedType == null) entries else entries.filter { it.mediaType.equals(selectedType, true) }
   }
 
+  val onlineAnimeLists = accountState.profile?.mediaListOptions?.animeList?.customLists.orEmpty()
+  val onlineMangaLists = accountState.profile?.mediaListOptions?.mangaList?.customLists.orEmpty()
+
   // Build Lists menu with exact counts + synced AniList & offline custom lists
-  val listOptions = remember(typeEntries, selectedType, prefs.offlineCustomLists) {
+  val listOptions = remember(typeEntries, selectedType, prefs.offlineCustomLists, onlineAnimeLists, onlineMangaLists) {
     val labelType = selectedType ?: "ANIME"
     val core = listOf(
       LibraryListOption(LibraryListKey.All, "All", typeEntries.size),
@@ -178,7 +192,12 @@ fun LibraryScreen(
         typeEntries.count { it.isFavorite },
       ),
     )
-    val customNames = (prefs.offlineCustomLists + typeEntries.flatMap { it.customLists() })
+    val remoteNames = when (selectedType) {
+      "MANGA" -> onlineMangaLists
+      "ANIME" -> onlineAnimeLists
+      else -> onlineAnimeLists + onlineMangaLists
+    }
+    val customNames = (remoteNames + prefs.offlineCustomLists + typeEntries.flatMap { it.customLists() })
       .map { it.trim() }
       .filter { it.isNotEmpty() }
       .distinct()
@@ -252,12 +271,9 @@ fun LibraryScreen(
         pivots = typeOptions.map { it.second },
         selectedPivotIndex = typeIndex,
         onPivotSelected = { idx ->
-          typeIndex = idx
-          filterState = LibraryFilterState()
-          if (selectedListKey is LibraryListKey.Custom && listOptions.none { it.key == selectedListKey }) {
-            selectedListKey = LibraryListKey.All
-          }
+          coroutineScope.launch { pagerState.animateScrollToPage(idx) }
         },
+        parallaxFraction = parallax,
         modifier = Modifier.weight(1f),
       )
 
@@ -453,13 +469,57 @@ fun LibraryScreen(
       }
     }
 
-    // Results area
-    Box(
+    // Results area — swipe left/right between anime, manga, and all
+    HorizontalPager(
+      state = pagerState,
       modifier = Modifier
         .weight(1f)
-        .fillMaxWidth(),
-    ) {
-      if (filteredEntries.isEmpty()) {
+        .fillMaxWidth()
+        .testTag("library_pager"),
+    ) { page ->
+      val pageType = typeOptions[page].first
+      val pageFilteredEntries = remember(entries, pageType, selectedListKey, filterState, sortOption, sortDescending, searchQuery, prefs.titleLanguage) {
+        val base = if (pageType == null) entries else entries.filter { it.mediaType.equals(pageType, true) }
+        val byList = when (val key = selectedListKey) {
+          LibraryListKey.All -> base
+          is LibraryListKey.Status -> base.filter { it.status == key.status.apiValue }
+          LibraryListKey.Favorites -> base.filter { it.isFavorite }
+          is LibraryListKey.Custom -> base.filter { key.name in it.customLists() }
+        }
+        val byFilters = byList.filter { item ->
+          (filterState.formats.isEmpty() || item.format.uppercase() in filterState.formats) &&
+            (filterState.statuses.isEmpty() || item.mediaStatus.uppercase() in filterState.statuses) &&
+            (filterState.countries.isEmpty() || item.countryOfOrigin.uppercase() in filterState.countries) &&
+            (filterState.genres.isEmpty() || filterState.genres.all { g -> item.genresList().any { it.equals(g, true) } }) &&
+            (filterState.year == null || item.seasonYear == filterState.year)
+        }
+        val q = searchQuery.trim().lowercase()
+        val bySearch = if (q.isEmpty()) {
+          byFilters
+        } else {
+          byFilters.filter { item ->
+            item.titleEnglish.orEmpty().lowercase().contains(q) ||
+              item.titleRomaji.orEmpty().lowercase().contains(q) ||
+              item.titleNative.orEmpty().lowercase().contains(q)
+          }
+        }
+        val comparator = when (sortOption) {
+          LibrarySortOption.TITLE -> compareBy<LocalLibraryEntry> { it.displayTitle(prefs.titleLanguage).lowercase() }
+          LibrarySortOption.SCORE -> compareBy<LocalLibraryEntry> { it.score }
+          LibrarySortOption.PROGRESS -> compareBy<LocalLibraryEntry> { it.progress }
+          LibrarySortOption.UNIT_COUNT -> compareBy<LocalLibraryEntry> { it.totalCount ?: 0 }
+          LibrarySortOption.DATE_UPDATED -> compareBy<LocalLibraryEntry> { it.updatedAt }
+          LibrarySortOption.DATE_ADDED -> compareBy<LocalLibraryEntry> { if (it.createdAt > 0L) it.createdAt else it.updatedAt }
+          LibrarySortOption.START_DATE -> compareBy<LocalLibraryEntry> { it.startedAtDate }
+          LibrarySortOption.COMPLETED_DATE -> compareBy<LocalLibraryEntry> { it.completedAtDate }
+          LibrarySortOption.RELEASE_DATE -> compareBy<LocalLibraryEntry> { it.releaseDateInt }
+          LibrarySortOption.POPULARITY -> compareBy<LocalLibraryEntry> { it.popularity ?: 0 }
+        }
+        if (sortDescending) bySearch.sortedWith(comparator.reversed()) else bySearch.sortedWith(comparator)
+      }
+
+      Box(modifier = Modifier.fillMaxSize()) {
+      if (pageFilteredEntries.isEmpty()) {
         MetroEmptyPanel(
           title = "nothing here",
           message = when {
@@ -500,7 +560,7 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .testTag("library_grid"),
             ) {
-              gridItems(filteredEntries, key = { it.mediaId }) { entry ->
+              gridItems(pageFilteredEntries, key = { it.mediaId }) { entry ->
                 MetroLibraryGridTile(
                   entry = entry,
                   prefs = prefs,
@@ -520,7 +580,7 @@ fun LibraryScreen(
                 .testTag("library_list"),
               contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
             ) {
-              items(filteredEntries, key = { it.mediaId }) { entry ->
+              items(pageFilteredEntries, key = { it.mediaId }) { entry ->
                 FlatLibraryRow(
                   entry = entry,
                   prefs = prefs,
@@ -544,7 +604,7 @@ fun LibraryScreen(
               contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
               verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              items(filteredEntries, key = { it.mediaId }) { entry ->
+              items(pageFilteredEntries, key = { it.mediaId }) { entry ->
                 MetroLibraryCardItem(
                   entry = entry,
                   prefs = prefs,
@@ -557,6 +617,7 @@ fun LibraryScreen(
             }
           }
         }
+      }
       }
     }
 
@@ -634,17 +695,29 @@ fun LibraryScreen(
         showCreateListDialog = true
       },
       onDeleteCustomList = { name ->
-        onDeleteOfflineList(name)
+        val inOnlineAnime = onlineAnimeLists.any { it.equals(name, true) }
+        val inOnlineManga = onlineMangaLists.any { it.equals(name, true) }
+        if ((inOnlineAnime || inOnlineManga) && prefs.anilistAccessToken.isNotBlank()) {
+          onDeleteOnlineList(name, inOnlineAnime, inOnlineManga)
+        } else {
+          onDeleteOfflineList(name)
+        }
         if ((selectedListKey as? LibraryListKey.Custom)?.name == name) {
           selectedListKey = LibraryListKey.All
         }
       },
+      newListLabel = if (prefs.anilistAccessToken.isNotBlank()) "new list (online / offline)" else "new offline list",
       onDismiss = { showListsSheet = false },
     )
   }
 
   if (showCreateListDialog) {
     CreateOfflineListDialog(
+      hasOnlineToken = prefs.anilistAccessToken.isNotBlank(),
+      onCreateOnline = { name, forAnime, forManga ->
+        onCreateOnlineList(name, forAnime, forManga)
+        selectedListKey = LibraryListKey.Custom(name)
+      },
       onCreate = { name ->
         onCreateOfflineList(name)
         selectedListKey = LibraryListKey.Custom(name)

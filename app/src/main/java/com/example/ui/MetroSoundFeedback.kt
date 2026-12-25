@@ -13,6 +13,7 @@ import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.SoundEffectConstants
 import android.view.View
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -252,6 +253,7 @@ class MetroFeedbackController(
       .build()
   }
 
+  @RequiresApi(Build.VERSION_CODES.O)
   private fun vibrateEffect(v: Vibrator, effect: VibrationEffect) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       val attrs = touchVibrationAttributes

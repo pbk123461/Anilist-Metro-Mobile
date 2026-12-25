@@ -918,13 +918,59 @@ class MetroViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun createOnlineCustomList(name: String, forAnime: Boolean, forManga: Boolean) {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return
+    val token = prefs.value.anilistAccessToken
+    if (token.isBlank()) {
+      createOfflineCustomList(trimmed)
+      return
+    }
+    val profile = _accountState.value.profile
+    val currentAnime = profile?.mediaListOptions?.animeList?.customLists.orEmpty()
+    val currentManga = profile?.mediaListOptions?.mangaList?.customLists.orEmpty()
+    val nextAnime = if (forAnime && currentAnime.none { it.equals(trimmed, true) }) currentAnime + trimmed else null
+    val nextManga = if (forManga && currentManga.none { it.equals(trimmed, true) }) currentManga + trimmed else null
+    if (nextAnime == null && nextManga == null) {
+      showToast("\"$trimmed\" already exists on AniList")
+      return
+    }
+    updateAnilistSettings(
+      animeCustomLists = nextAnime,
+      mangaCustomLists = nextManga,
+      onDone = { showToast("Synced new list \"$trimmed\" to AniList") },
+    )
+  }
+
+  fun deleteOnlineCustomList(name: String, forAnime: Boolean, forManga: Boolean) {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return
+    val token = prefs.value.anilistAccessToken
+    if (token.isBlank()) {
+      deleteOfflineCustomList(trimmed)
+      return
+    }
+    val profile = _accountState.value.profile
+    val nextAnime = if (forAnime) profile?.mediaListOptions?.animeList?.customLists.orEmpty().filterNot { it.equals(trimmed, true) } else null
+    val nextManga = if (forManga) profile?.mediaListOptions?.mangaList?.customLists.orEmpty().filterNot { it.equals(trimmed, true) } else null
+    updateAnilistSettings(
+      animeCustomLists = nextAnime,
+      mangaCustomLists = nextManga,
+      onDone = {
+        viewModelScope.launch { repository.removeCustomListEverywhere(trimmed) }
+        showToast("Removed \"$trimmed\" from AniList")
+      },
+    )
+  }
+
   fun toggleEntryCustomList(mediaId: Int, listName: String) {
     viewModelScope.launch {
       repository.toggleEntryCustomList(mediaId, listName)
         .onSuccess { updated ->
           if (updated != null) {
             val added = listName.trim() in updated.customLists()
-            showToast(if (added) "Added to $listName" else "Removed from $listName")
+            val suffix = if (prefs.value.anilistAccessToken.isNotBlank()) " (synced)" else " (local)"
+            showToast((if (added) "Added to $listName" else "Removed from $listName") + suffix)
           }
         }
         .onFailure { showToast("Could not update list") }
@@ -1190,6 +1236,10 @@ class MetroViewModel(application: Application) : AndroidViewModel(application) {
     timezone: String? = null,
     scoreFormat: String? = null,
     rowOrder: String? = null,
+    animeCustomLists: List<String>? = null,
+    mangaCustomLists: List<String>? = null,
+    animeSplitCompletedByFormat: Boolean? = null,
+    mangaSplitCompletedByFormat: Boolean? = null,
     onDone: () -> Unit = {},
   ) {
     val token = prefs.value.anilistAccessToken
@@ -1211,6 +1261,10 @@ class MetroViewModel(application: Application) : AndroidViewModel(application) {
         timezone = timezone,
         scoreFormat = scoreFormat,
         rowOrder = rowOrder,
+        animeCustomLists = animeCustomLists,
+        mangaCustomLists = mangaCustomLists,
+        animeSplitCompletedByFormat = animeSplitCompletedByFormat,
+        mangaSplitCompletedByFormat = mangaSplitCompletedByFormat,
       )
         .onSuccess { user ->
           _accountState.update { it.copy(isSyncing = false, profile = user, error = null) }
@@ -1275,6 +1329,10 @@ class MetroViewModel(application: Application) : AndroidViewModel(application) {
 
   fun setUseMonetTheme(enabled: Boolean) {
     viewModelScope.launch { repository.preferences.setUseMonetTheme(enabled) }
+  }
+
+  fun setMonetAmoledBlack(enabled: Boolean) {
+    viewModelScope.launch { repository.preferences.setMonetAmoledBlack(enabled) }
   }
 
   fun setAccent(accent: MetroAccent) {

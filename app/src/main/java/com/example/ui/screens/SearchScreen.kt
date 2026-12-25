@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -50,6 +53,7 @@ import com.example.data.local.MetroUserPrefs
 import com.example.ui.LocalMetroFeedback
 import com.example.ui.MetroGridScrollHaptics
 import com.example.ui.MetroListScrollHaptics
+import com.example.ui.MetroPagerScrollHaptics
 import com.example.ui.SearchUiState
 import com.example.ui.components.MetroButton
 import com.example.ui.components.MetroEmptyPanel
@@ -62,6 +66,7 @@ import com.example.ui.components.MetroMediaPosterTile
 import com.example.ui.components.MetroPivotHeader
 import com.example.ui.components.MetroViewModeMenuButton
 import com.example.ui.theme.MetroTheme
+import kotlinx.coroutines.launch
 
 private val SEARCH_GENRES = listOf(
   "All", "Action", "Adventure", "Comedy", "Drama", "Fantasy",
@@ -97,6 +102,24 @@ fun SearchScreen(
   val focusManager = LocalFocusManager.current
   val types = listOf("ANIME" to "anime", "MANGA" to "manga", null to "all")
   val activePivotIdx = types.indexOfFirst { it.first == state.mediaType }.coerceAtLeast(0)
+  val pagerState = rememberPagerState(initialPage = activePivotIdx, pageCount = { types.size })
+  val coroutineScope = rememberCoroutineScope()
+  val parallax = pagerState.currentPage + pagerState.currentPageOffsetFraction
+
+  MetroPagerScrollHaptics(pagerState)
+
+  LaunchedEffect(activePivotIdx) {
+    if (pagerState.settledPage != activePivotIdx && !pagerState.isScrollInProgress) {
+      pagerState.scrollToPage(activePivotIdx)
+    }
+  }
+
+  LaunchedEffect(pagerState.settledPage) {
+    val targetType = types[pagerState.settledPage].first
+    if (state.mediaType != targetType) {
+      onTypeChange(targetType)
+    }
+  }
 
   Column(modifier = modifier.fillMaxSize()) {
     Row(
@@ -107,8 +130,11 @@ fun SearchScreen(
         kicker = "SEARCH",
         title = "search",
         pivots = types.map { it.second },
-        selectedPivotIndex = activePivotIdx,
-        onPivotSelected = { idx -> onTypeChange(types[idx].first) },
+        selectedPivotIndex = pagerState.currentPage,
+        onPivotSelected = { idx ->
+          coroutineScope.launch { pagerState.animateScrollToPage(idx) }
+        },
+        parallaxFraction = parallax,
         modifier = Modifier.weight(1f),
       )
       MetroViewModeMenuButton(
@@ -120,13 +146,17 @@ fun SearchScreen(
     }
 
     // Results fill the screen above the thumb-friendly bottom search & tag dock
-    Box(
+    HorizontalPager(
+      state = pagerState,
       modifier = Modifier
         .weight(1f)
-        .fillMaxWidth(),
-    ) {
+        .fillMaxWidth()
+        .testTag("search_pager"),
+    ) { page ->
+      val isPageActive = state.mediaType == types[page].first
+      Box(modifier = Modifier.fillMaxSize()) {
       when {
-        state.isLoading -> MetroLoadingDots(label = "searching...")
+        !isPageActive || state.isLoading -> MetroLoadingDots(label = "searching...")
         state.error != null && state.results.isEmpty() -> MetroErrorPanel(
           message = state.error,
           onRetry = onRetry,
@@ -276,6 +306,7 @@ fun SearchScreen(
             }
           }
         }
+      }
       }
     }
 

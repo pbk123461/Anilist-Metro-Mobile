@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,6 +81,7 @@ fun OnboardingScreen(
   accountState: AccountUiState,
   onDarkThemeChange: (Boolean) -> Unit,
   onUseMonetThemeChange: (Boolean) -> Unit = {},
+  onMonetAmoledBlackChange: (Boolean) -> Unit = {},
   onAccentChange: (MetroAccent) -> Unit,
   onToggleStreamingService: (StreamingService) -> Unit = {},
   onSelectAllStreamingServices: () -> Unit = {},
@@ -363,6 +366,68 @@ fun OnboardingScreen(
                     uncheckedBorderColor = tokens.primaryText,
                   ),
                 )
+              }
+
+              AnimatedVisibility(visible = monetSupported && prefs.useMonetTheme && prefs.darkTheme) {
+                Column {
+                  HorizontalDivider(
+                    color = tokens.divider,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                  )
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clickable {
+                        val next = !prefs.monetAmoledBlack
+                        feedback.toggle(next)
+                        onMonetAmoledBlackChange(next)
+                      }
+                      .testTag("onboarding_monet_amoled_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(10.dp),
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Outlined.Contrast,
+                        contentDescription = null,
+                        tint = if (prefs.monetAmoledBlack) tokens.accent else tokens.primaryText,
+                        modifier = Modifier.size(20.dp),
+                      )
+                      Column {
+                        Text(
+                          text = "AMOLED black",
+                          style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = if (prefs.monetAmoledBlack) FontWeight.SemiBold else FontWeight.Normal,
+                          ),
+                          color = if (prefs.monetAmoledBlack) tokens.accent else tokens.primaryText,
+                        )
+                        Text(
+                          text = "true #000000 background with Monet accents",
+                          style = MaterialTheme.typography.labelSmall,
+                          color = tokens.subtleText,
+                        )
+                      }
+                    }
+                    Switch(
+                      checked = prefs.monetAmoledBlack,
+                      onCheckedChange = {
+                        feedback.toggle(it)
+                        onMonetAmoledBlackChange(it)
+                      },
+                      colors = SwitchDefaults.colors(
+                        checkedThumbColor = tokens.onAccent,
+                        checkedTrackColor = tokens.accent,
+                        uncheckedTrackColor = tokens.background,
+                        uncheckedThumbColor = tokens.primaryText,
+                        uncheckedBorderColor = tokens.primaryText,
+                      ),
+                    )
+                  }
+                }
               }
             }
 

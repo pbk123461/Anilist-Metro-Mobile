@@ -2,9 +2,12 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +72,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +116,7 @@ import com.example.ui.components.MetroMediaPosterTile
 import com.example.ui.components.MetroSectionHeader
 import com.example.ui.theme.MetroTheme
 import com.example.ui.theme.contrastContentColor
+import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -143,6 +149,7 @@ fun DetailScreen(
   onTagClick: (String?, String) -> Unit = { _, _ -> },
   onUserClick: (String) -> Unit = {},
   onToggleCustomList: (String) -> Unit = {},
+  onlineCustomLists: List<String> = emptyList(),
   modifier: Modifier = Modifier,
 ) {
   val tokens = MetroTheme.tokens
@@ -155,6 +162,11 @@ fun DetailScreen(
   var lastCharacterId by remember { mutableIntStateOf(0) }
   var lastStaffId by remember { mutableIntStateOf(0) }
   var lastStudioId by remember { mutableIntStateOf(0) }
+
+  BackHandler(enabled = selectedTab > 0 && !showEditDialog && expandedImage == null && characterState == null && staffState == null && studioState == null) {
+    feedback.back()
+    selectedTab = 0
+  }
 
   when (state) {
     is UiState.Loading -> Column(modifier = modifier.fillMaxSize()) {
@@ -188,11 +200,41 @@ fun DetailScreen(
 
       val detailListState = rememberLazyListState()
       MetroListScrollHaptics(detailListState)
+      val swipeThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
 
       LazyColumn(
         state = detailListState,
         modifier = modifier
           .fillMaxSize()
+          .pointerInput(media.id, selectedTab) {
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+              if (down.isConsumed) return@awaitEachGesture
+              var totalDx = 0f
+              var totalDy = 0f
+              var cancelled = false
+              while (true) {
+                val event = awaitPointerEvent(pass = PointerEventPass.Final)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.isConsumed) {
+                  // Yield when a horizontal carousel (cast/relations/recs) or vertical scroll consumed it
+                  cancelled = true
+                  break
+                }
+                if (!change.pressed) break
+                totalDx += change.position.x - change.previousPosition.x
+                totalDy += change.position.y - change.previousPosition.y
+              }
+              if (!cancelled && abs(totalDx) >= swipeThresholdPx && abs(totalDx) > abs(totalDy) * 1.4f) {
+                val next = if (totalDx < 0f) (selectedTab + 1).coerceAtMost(2) else (selectedTab - 1).coerceAtLeast(0)
+                if (next != selectedTab) {
+                  feedback.pivotSwitch()
+                  selectedTab = next
+                  onTabSelected(next)
+                }
+              }
+            }
+          }
           .testTag("detail_scroll_view"),
         contentPadding = PaddingValues(bottom = 36.dp),
       ) {
@@ -837,8 +879,18 @@ fun DetailScreen(
             }
 
             // 4. Relations
-            val relations = media.relations?.edges.orEmpty().mapNotNull { it.node }
-            if (relations.isNotEmpty()) {
+            val relationOrder = listOf(
+              "PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF",
+              "ADAPTATION", "SOURCE", "ALTERNATIVE", "SUMMARY",
+              "COMPILATION", "CONTAINS", "CHARACTER", "OTHER",
+            )
+            val relationEdges = media.relations?.edges.orEmpty()
+              .mapNotNull { edge -> edge.node?.let { node -> edge.relationType to node } }
+              .sortedBy { (relType, _) ->
+                val idx = relationOrder.indexOf(relType?.uppercase())
+                if (idx == -1) relationOrder.size else idx
+              }
+            if (relationEdges.isNotEmpty()) {
               item {
                 Spacer(modifier = Modifier.height(14.dp))
                 MetroSectionHeader(title = "relations")
@@ -846,13 +898,34 @@ fun DetailScreen(
                   contentPadding = PaddingValues(horizontal = 16.dp),
                   horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                  items(relations, key = { it.id }) { rel ->
-                    MetroMediaPosterTile(
-                      media = rel,
-                      titleLanguage = prefs.titleLanguage,
-                      onClick = { onOpenRelated(rel.id) },
+                  items(
+                    items = relationEdges,
+                    key = { (relType, node) -> "${node.id}_${relType.orEmpty()}" },
+                  ) { (relType, rel) ->
+                    val label = formatEnumLabel(relType).uppercase().ifBlank { "RELATED" }
+                    val isCoreRelation = relType.equals("SEQUEL", true) || relType.equals("PREQUEL", true)
+                    Column(
                       modifier = Modifier.width(110.dp),
-                    )
+                      verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                      Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                          fontWeight = FontWeight.SemiBold,
+                          fontSize = 10.sp,
+                          letterSpacing = 0.6.sp,
+                        ),
+                        color = if (isCoreRelation) tokens.accent else tokens.subtleText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                      MetroMediaPosterTile(
+                        media = rel,
+                        titleLanguage = prefs.titleLanguage,
+                        onClick = { onOpenRelated(rel.id) },
+                        modifier = Modifier.width(110.dp),
+                      )
+                    }
                   }
                 }
               }
@@ -1281,6 +1354,7 @@ fun DetailScreen(
             }
           },
           onToggleCustomList = onToggleCustomList,
+          onlineCustomLists = onlineCustomLists,
         )
       }
 
@@ -1372,6 +1446,7 @@ private fun LibraryEditorDialog(
   onSave: (LibraryStatus, Int, Float, String, Boolean, Boolean) -> Unit,
   onDelete: (() -> Unit)?,
   onToggleCustomList: (String) -> Unit = {},
+  onlineCustomLists: List<String> = emptyList(),
 ) {
   val tokens = MetroTheme.tokens
   val feedback = LocalMetroFeedback.current
@@ -1735,9 +1810,9 @@ private fun LibraryEditorDialog(
         )
       }
 
-      // Custom lists assignment (local/offline custom lists + synced lists)
-      val allCustomLists = remember(prefs.offlineCustomLists, initialEntry) {
-        (prefs.offlineCustomLists + initialEntry?.customLists().orEmpty())
+      // Custom lists assignment (synced AniList online custom lists + local/offline lists)
+      val allCustomLists = remember(prefs.offlineCustomLists, onlineCustomLists, initialEntry) {
+        (onlineCustomLists + prefs.offlineCustomLists + initialEntry?.customLists().orEmpty())
           .map { it.trim() }
           .filter { it.isNotEmpty() }
           .distinctBy { it.lowercase() }

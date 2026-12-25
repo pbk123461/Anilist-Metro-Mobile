@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
         accent = prefs.accent,
         wallpaper = prefs.wallpaper,
         useMonet = prefs.useMonetTheme,
+        monetAmoledBlack = prefs.monetAmoledBlack,
       ) {
         CompositionLocalProvider(LocalMetroFeedback provides feedback) {
           if (!prefs.onboardingCompleted) {
@@ -153,6 +154,7 @@ class MainActivity : ComponentActivity() {
               resolvedClientId = metroViewModel.resolvedClientId(prefs.anilistClientId),
               onDarkThemeChange = metroViewModel::setDarkTheme,
               onUseMonetThemeChange = metroViewModel::setUseMonetTheme,
+              onMonetAmoledBlackChange = metroViewModel::setMonetAmoledBlack,
               onAccentChange = metroViewModel::setAccent,
               onToggleStreamingService = metroViewModel::toggleStreamingService,
               onSelectAllStreamingServices = metroViewModel::selectAllStreamingServices,
@@ -498,6 +500,8 @@ private fun AnilistMetroApp(
                   onViewModeChange = viewModel::setLibraryViewMode,
                   onCreateOfflineList = viewModel::createOfflineCustomList,
                   onDeleteOfflineList = viewModel::deleteOfflineCustomList,
+                  onCreateOnlineList = viewModel::createOnlineCustomList,
+                  onDeleteOnlineList = viewModel::deleteOnlineCustomList,
                 )
               }
 
@@ -591,6 +595,7 @@ private fun AnilistMetroApp(
                   resolvedClientId = viewModel.resolvedClientId(prefs.anilistClientId),
                   onDarkThemeChange = viewModel::setDarkTheme,
                   onUseMonetThemeChange = viewModel::setUseMonetTheme,
+                  onMonetAmoledBlackChange = viewModel::setMonetAmoledBlack,
                   onAccentChange = viewModel::setAccent,
                   onWallpaperChange = viewModel::setWallpaper,
                   onTitleLanguageChange = viewModel::setTitleLanguage,
@@ -619,6 +624,10 @@ private fun AnilistMetroApp(
                       timezone = u.timezone,
                       scoreFormat = u.scoreFormat,
                       rowOrder = u.rowOrder,
+                      animeCustomLists = u.animeCustomLists,
+                      mangaCustomLists = u.mangaCustomLists,
+                      animeSplitCompletedByFormat = u.animeSplitCompletedByFormat,
+                      mangaSplitCompletedByFormat = u.mangaSplitCompletedByFormat,
                     )
                   },
                   onShowMessage = viewModel::showToast,
@@ -727,6 +736,13 @@ private fun AnilistMetroApp(
                   onToggleCustomList = { listName ->
                     viewModel.toggleEntryCustomList(mediaId, listName)
                   },
+                  onlineCustomLists = (
+                    if (localEntry?.mediaType.equals("MANGA", true)) {
+                      accountState.profile?.mediaListOptions?.mangaList?.customLists.orEmpty()
+                    } else {
+                      accountState.profile?.mediaListOptions?.animeList?.customLists.orEmpty()
+                    }
+                  ),
                 )
               }
             }

@@ -102,7 +102,7 @@ fun SettingsAboutAndLegalSection(
     LegalMenuRow(
       icon = Icons.Outlined.Info,
       title = "about anilist metro",
-      subtitle = "Credits, data source, and open project info",
+      subtitle = "Credits, artwork rights, data source & project info",
       onClick = {
         feedback.openHub()
         onOpenDialog(LegalDialogType.ABOUT)
@@ -302,6 +302,10 @@ fun MetroLegalDialog(
               body = "Anime, manga, character, studio, staff, airing schedule, and streaming link metadata are provided by AniList (anilist.co). AniList Metro is not affiliated with, endorsed by, or sponsored by AniList or any streaming provider.",
             )
             LegalParagraph(
+              heading = "artwork, box art & copyright",
+              body = "All anime and manga box art, cover posters, key visuals, banners, character/staff portraits, logos, and titles remain the copyright and trademark of their respective studios, publishers, authors, licensors, and creators. Images are loaded live from AniList's CDN solely for identification and personal list tracking—AniList Metro does not host, redistribute, sell, or claim ownership of any artwork.",
+            )
+            LegalParagraph(
               heading = "content safety",
               body = "Adult (18+) and explicit titles are filtered across discovery, search, airing schedules, activity feeds, and synced lists to keep browsing safe and focused.",
             )
@@ -332,11 +336,15 @@ fun MetroLegalDialog(
               body = "AniList Metro does not host, stream, or distribute video or manga content. All Where to Watch and trailer links open official third-party platforms (such as Crunchyroll, Netflix, YouTube, Tubi, and Pluto TV), each governed by its own terms and regional availability.",
             )
             LegalParagraph(
-              heading = "4. accounts & rate limits",
+              heading = "4. box art, posters & intellectual property",
+              body = "All box art, cover posters, promotional images, banners, logos, and character or staff artwork shown in the app are the property of their respective copyright holders, studios, publishers, and licensors. They are displayed directly via the AniList API strictly for informational and personal tracking purposes. AniList Metro does not host or redistribute media files, and rights holders may request updates or removal through AniList (anilist.co), which immediately reflects in the app.",
+            )
+            LegalParagraph(
+              heading = "5. accounts & rate limits",
               body = "If you connect an AniList account, you are responsible for keeping your access token secure and respecting AniList's API usage guidelines. You can sign out and clear local data at any time from Settings.",
             )
             LegalParagraph(
-              heading = "5. warranty disclaimer",
+              heading = "6. warranty disclaimer",
               body = "The app is provided \"as is\" without warranties of any kind. We are not liable for third-party outages, data loss, or changes made to external services.",
             )
           }

@@ -405,9 +405,18 @@ data class UserOptionsDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class MediaListTypeOptionsDto(
+  val sectionOrder: List<String>? = null,
+  val splitCompletedSectionByFormat: Boolean? = null,
+  val customLists: List<String>? = null,
+)
+
+@JsonClass(generateAdapter = true)
 data class MediaListOptionsDto(
   val scoreFormat: String? = null,
   val rowOrder: String? = null,
+  val animeList: MediaListTypeOptionsDto? = null,
+  val mangaList: MediaListTypeOptionsDto? = null,
 )
 
 @JsonClass(generateAdapter = true)

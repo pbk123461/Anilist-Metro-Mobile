@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Shield
@@ -92,6 +94,7 @@ fun SettingsScreen(
   resolvedClientId: String,
   onDarkThemeChange: (Boolean) -> Unit,
   onUseMonetThemeChange: (Boolean) -> Unit = {},
+  onMonetAmoledBlackChange: (Boolean) -> Unit = {},
   onAccentChange: (MetroAccent) -> Unit,
   onWallpaperChange: (MetroWallpaper) -> Unit,
   onTitleLanguageChange: (MetroTitleLanguage) -> Unit,
@@ -298,6 +301,69 @@ fun SettingsScreen(
                       uncheckedBorderColor = tokens.primaryText,
                     ),
                   )
+                }
+
+                AnimatedVisibility(visible = monetSupported && prefs.useMonetTheme) {
+                  val amoledEnabled = prefs.darkTheme
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clickable(enabled = amoledEnabled) {
+                        val next = !prefs.monetAmoledBlack
+                        feedback.toggle(next)
+                        onMonetAmoledBlackChange(next)
+                      }
+                      .padding(horizontal = 16.dp, vertical = 10.dp)
+                      .testTag("settings_monet_amoled_toggle"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Row(
+                      modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Outlined.Contrast,
+                        contentDescription = null,
+                        tint = if (amoledEnabled) tokens.accent else tokens.mutedText,
+                        modifier = Modifier.size(20.dp),
+                      )
+                      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                          text = "amoled black",
+                          style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+                          color = if (amoledEnabled) tokens.primaryText else tokens.mutedText,
+                        )
+                        Text(
+                          text = if (amoledEnabled) {
+                            "True #000000 background with Monet wallpaper accents"
+                          } else {
+                            "Switch to dark background to use AMOLED black"
+                          },
+                          style = MaterialTheme.typography.bodySmall,
+                          color = tokens.subtleText,
+                        )
+                      }
+                    }
+                    Switch(
+                      checked = prefs.monetAmoledBlack && amoledEnabled,
+                      enabled = amoledEnabled,
+                      onCheckedChange = {
+                        feedback.toggle(it)
+                        onMonetAmoledBlackChange(it)
+                      },
+                      colors = SwitchDefaults.colors(
+                        checkedThumbColor = tokens.onAccent,
+                        checkedTrackColor = tokens.accent,
+                        uncheckedTrackColor = Color.Transparent,
+                        uncheckedThumbColor = tokens.primaryText,
+                        uncheckedBorderColor = tokens.primaryText,
+                      ),
+                    )
+                  }
                 }
               }
             }

@@ -82,9 +82,14 @@ fun MetroOfflineWarningBanner(
 fun CreateOfflineListDialog(
   onCreate: (String) -> Unit,
   onDismiss: () -> Unit,
+  hasOnlineToken: Boolean = false,
+  onCreateOnline: ((name: String, forAnime: Boolean, forManga: Boolean) -> Unit)? = null,
 ) {
   val tokens = MetroTheme.tokens
   var nameInput by remember { mutableStateOf("") }
+  var syncOnline by remember(hasOnlineToken) { mutableStateOf(hasOnlineToken && onCreateOnline != null) }
+  var forAnime by remember { mutableStateOf(true) }
+  var forManga by remember { mutableStateOf(false) }
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -101,15 +106,53 @@ fun CreateOfflineListDialog(
     ) {
       Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
-          text = "new offline list",
+          text = if (syncOnline) "new online list" else "new offline list",
           style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light),
           color = tokens.primaryText,
         )
         Text(
-          text = "stored only on this device and won't be backed up. logging in later automatically merges your offline entries.",
+          text = if (syncOnline) {
+            "synced directly to your AniList account so it stays backed up across devices."
+          } else {
+            "stored only on this device and won't be backed up. logging in later automatically merges your offline entries."
+          },
           style = MaterialTheme.typography.bodySmall,
           color = tokens.subtleText,
         )
+        if (hasOnlineToken && onCreateOnline != null) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            MetroFilterChip(
+              label = "online (anilist)",
+              selected = syncOnline,
+              onClick = { syncOnline = true },
+            )
+            MetroFilterChip(
+              label = "offline only",
+              selected = !syncOnline,
+              onClick = { syncOnline = false },
+            )
+          }
+          if (syncOnline) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              MetroFilterChip(
+                label = "anime",
+                selected = forAnime,
+                onClick = { if (!forAnime || forManga) forAnime = !forAnime },
+              )
+              MetroFilterChip(
+                label = "manga",
+                selected = forManga,
+                onClick = { if (!forManga || forAnime) forManga = !forManga },
+              )
+            }
+          }
+        }
         OutlinedTextField(
           value = nameInput,
           onValueChange = { nameInput = it },
@@ -143,7 +186,11 @@ fun CreateOfflineListDialog(
             onClick = {
               val trimmed = nameInput.trim()
               if (trimmed.isNotEmpty()) {
-                onCreate(trimmed)
+                if (syncOnline && onCreateOnline != null) {
+                  onCreateOnline(trimmed, forAnime, forManga)
+                } else {
+                  onCreate(trimmed)
+                }
                 onDismiss()
               }
             },

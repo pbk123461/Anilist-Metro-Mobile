@@ -140,6 +140,7 @@ fun LibraryListsSheetDialog(
   onSelect: (LibraryListKey) -> Unit,
   onCreateCustomList: (() -> Unit)? = null,
   onDeleteCustomList: ((String) -> Unit)? = null,
+  newListLabel: String = "new offline list",
   onDismiss: () -> Unit,
 ) {
   val tokens = MetroTheme.tokens
@@ -176,7 +177,7 @@ fun LibraryListsSheetDialog(
             modifier = Modifier.size(20.dp),
           )
           Text(
-            text = "new offline list",
+            text = newListLabel,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = tokens.accent,
           )

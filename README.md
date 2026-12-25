@@ -21,8 +21,8 @@ A native Android anime and manga tracker inspired by **Windows Phone** and **Met
   - Fast search with genre, tag, media type, and sort filters, plus a daily airing schedule.
   - Highlight your preferred streaming services (free services enabled by default) in **Where to Watch** on detail pages.
 - **Themes, Motion & Accessibility**
-  - Dark/light modes, classic Metro accents, dynamic Monet theming, optional wallpaper parallax, configurable haptics, and sound effects.
-  - Safe browsing filters out 18+ (`isAdult`) and Hentai titles while stripping explicit metadata tags without blocking mainstream series like *Neon Genesis Evangelion*.
+  - Dark/light modes, classic Metro accents, dynamic Monet theming with optional AMOLED black background, optional wallpaper parallax, configurable haptics, and sound effects.
+  - Built-in content safety filtering keeps discovery, search, and schedules focused while preserving mainstream series.
 - **Full Back Navigation**
   - Pressing Back cleanly closes expanded app bar drawers (`more`), dialogs, edit mode, and returns secondary pivots to the primary view before exiting.
 
@@ -46,7 +46,7 @@ A native Android anime and manga tracker inspired by **Windows Phone** and **Met
 ## Safety & Privacy
 
 - Offline lists and offline follows are stored locally on your device using Room and DataStore and are not backed up automatically.
-- No adult (`18+`) or Hentai content is shown; mainstream non-adult series are preserved even when individual AniList tags carry adult metadata (those tags are hidden from display).
+- Content safety filtering is enabled by default to keep browsing family-friendly.
 
 ## License
 

@@ -374,6 +374,8 @@ object AnilistQueries {
         mediaListOptions {
           scoreFormat
           rowOrder
+          animeList { sectionOrder splitCompletedSectionByFormat customLists }
+          mangaList { sectionOrder splitCompletedSectionByFormat customLists }
         }
         statistics {
           anime { count episodesWatched meanScore minutesWatched }
@@ -394,7 +396,9 @@ object AnilistQueries {
       ${'$'}restrictMessagesToFollowing: Boolean,
       ${'$'}timezone: String,
       ${'$'}scoreFormat: ScoreFormat,
-      ${'$'}rowOrder: String
+      ${'$'}rowOrder: String,
+      ${'$'}animeListOptions: MediaListOptionsInput,
+      ${'$'}mangaListOptions: MediaListOptionsInput
     ) {
       UpdateUser(
         about: ${'$'}about,
@@ -406,7 +410,9 @@ object AnilistQueries {
         restrictMessagesToFollowing: ${'$'}restrictMessagesToFollowing,
         timezone: ${'$'}timezone,
         scoreFormat: ${'$'}scoreFormat,
-        rowOrder: ${'$'}rowOrder
+        rowOrder: ${'$'}rowOrder,
+        animeListOptions: ${'$'}animeListOptions,
+        mangaListOptions: ${'$'}mangaListOptions
       ) {
         id
         name
@@ -425,6 +431,8 @@ object AnilistQueries {
         mediaListOptions {
           scoreFormat
           rowOrder
+          animeList { sectionOrder splitCompletedSectionByFormat customLists }
+          mangaList { sectionOrder splitCompletedSectionByFormat customLists }
         }
         statistics {
           anime { count episodesWatched meanScore minutesWatched }
@@ -676,7 +684,8 @@ object AnilistQueries {
       ${'$'}progress: Int,
       ${'$'}score: Float,
       ${'$'}notes: String,
-      ${'$'}private: Boolean
+      ${'$'}private: Boolean,
+      ${'$'}customLists: [String]
     ) {
       SaveMediaListEntry(
         mediaId: ${'$'}mediaId,
@@ -684,7 +693,8 @@ object AnilistQueries {
         progress: ${'$'}progress,
         score: ${'$'}score,
         notes: ${'$'}notes,
-        private: ${'$'}private
+        private: ${'$'}private,
+        customLists: ${'$'}customLists
       ) {
         id
         mediaId
